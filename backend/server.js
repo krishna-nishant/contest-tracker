@@ -10,6 +10,7 @@ const fetchSolutions = require("./utils/youtubeScraper");
 const fetchContests = require("./utils/fetchContests");
 const fs = require("fs");
 const connectDB = require("./config/db");
+const storeContests = require("./utils/storeContests");
 const contestCache = require("./utils/contestCache");
 const app = express();
 app.use(cors());
@@ -29,13 +30,7 @@ const fetchAndStoreContests = async () => {
       console.log(`⚠️ Database unavailable, kept ${contests.length} contests in memory only`);
       return;
     }
-    for (let contest of contests) {
-      await Contest.findOneAndUpdate(
-        { title: contest.title, platform: contest.platform },
-        { $set: contest },
-        { upsert: true, new: true }
-      );
-    }
+    await storeContests(contests);
     console.log(`✅ Successfully stored ${contests.length} contests in database`);
   } catch (error) {
     console.error("❌ Error auto-fetching contests:", error.message);

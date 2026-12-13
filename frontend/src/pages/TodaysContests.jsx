@@ -90,6 +90,7 @@ function TodaysContests() {
       weekday: "short",
       month: "short",
       day: "numeric",
+      ...(date.getFullYear() !== new Date().getFullYear() && { year: "numeric" }),
       hour: "2-digit",
       minute: "2-digit",
     });

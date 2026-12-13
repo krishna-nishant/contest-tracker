@@ -1,4 +1,5 @@
 const axios = require("axios");
+const { pastCutoff } = require("./pastWindow");
 
 const fetchCodeforcesContests = async () => {
     try {
@@ -7,7 +8,6 @@ const fetchCodeforcesContests = async () => {
         const url = "https://codeforces.com/api/contest.list";
         const response = await axios.get(url);
 
-        console.log("🔍 Codeforces API Response:", response.data.result.slice(0, 5)); // Debugging
 
         const upcoming = response.data.result
             .filter(contest => contest.phase === "BEFORE")
@@ -21,8 +21,7 @@ const fetchCodeforcesContests = async () => {
             }));
 
         const past = response.data.result
-            .filter(contest => contest.phase === "FINISHED")
-            .slice(0, 20) // 🔹 Get only the last 20 past contests
+            .filter(contest => contest.phase === "FINISHED" && contest.startTimeSeconds * 1000 >= pastCutoff())
             .map(contest => ({
                 title: contest.name,
                 platform: "Codeforces",
@@ -34,7 +33,7 @@ const fetchCodeforcesContests = async () => {
 
         const allContests = [...upcoming, ...past];
 
-        console.log("✅ Codeforces Contests:", allContests);
+        console.log(`✅ Codeforces: ${upcoming.length} upcoming, ${past.length} past`);
         return allContests;
     } catch (error) {
         console.error("❌ Error fetching Codeforces contests:", error.message);

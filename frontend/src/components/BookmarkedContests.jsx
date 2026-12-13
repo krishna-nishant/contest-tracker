@@ -68,6 +68,7 @@ function BookmarkedContests() {
       weekday: "short",
       month: "short",
       day: "numeric",
+      ...(date.getFullYear() !== new Date().getFullYear() && { year: "numeric" }),
       hour: "2-digit",
       minute: "2-digit",
     })
@@ -75,7 +76,7 @@ function BookmarkedContests() {
 
   const formatDuration = (minutes) => {
     if (!minutes) return ""
-    if (minutes < 60) return `${minutes} hrs`
+    if (minutes < 60) return `${minutes}m`
     const hours = Math.floor(minutes / 60)
     const remainingMinutes = minutes % 60
     return remainingMinutes ? `${hours}hrs ${remainingMinutes}m` : `${hours}hrs`

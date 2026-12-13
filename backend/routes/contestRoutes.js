@@ -2,6 +2,7 @@ const express = require("express");
 const mongoose = require("mongoose");
 const Contest = require("../models/Contest");
 const fetchContests = require("../utils/fetchContests");
+const storeContests = require("../utils/storeContests");
 const contestCache = require("../utils/contestCache");
 
 const router = express.Router();
@@ -22,13 +23,7 @@ router.get("/fetch", async (req, res) => {
         if (!dbReady()) {
             return res.json({ message: `Fetched ${contests.length} contests (database unavailable, served from memory)` });
         }
-        for (let contest of contests) {
-            await Contest.findOneAndUpdate(
-                { title: contest.title, platform: contest.platform },
-                { $set: contest },
-                { upsert: true, new: true }
-            );
-        }
+        await storeContests(contests);
         res.json({ message: "Contests fetched and stored successfully!" });
     } catch (error) {
         console.error("❌ Error storing contests:", error.message);

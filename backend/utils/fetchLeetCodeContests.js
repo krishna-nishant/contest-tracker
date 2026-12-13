@@ -1,4 +1,5 @@
 const axios = require("axios");
+const { pastCutoff } = require("./pastWindow");
 
 const fetchLeetCodeContests = async () => {
     try {
@@ -36,14 +37,14 @@ const fetchLeetCodeContests = async () => {
         }));
 
         // Sort past contests in descending order (latest first)
+        const cutoff = pastCutoff();
         const pastContests = contests
-            .filter(contest => contest.past)
-            .sort((a, b) => b.start_time - a.start_time) // Sort by newest first
-            .slice(0, 20); // Get the last 10 past contests
+            .filter(contest => contest.past && contest.start_time.getTime() >= cutoff)
+            .sort((a, b) => b.start_time - a.start_time); // Sort by newest first
 
         const upcomingContests = contests.filter(contest => !contest.past);
 
-        console.log("✅ LeetCode Contests Fetched:", [...upcomingContests, ...pastContests]);
+        console.log(`✅ LeetCode: ${upcomingContests.length} upcoming, ${pastContests.length} past`);
         return [...upcomingContests, ...pastContests];
     } catch (error) {
         console.error("❌ Error fetching LeetCode contests:", error.message);

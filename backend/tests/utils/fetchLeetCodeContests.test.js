@@ -4,6 +4,9 @@ const fetchLeetCodeContests = require('../../utils/fetchLeetCodeContests');
 // Mock axios
 jest.mock('axios');
 
+// Unix timestamp (seconds) N days ago, inside the past-contest window
+const daysAgo = (days) => Math.floor((Date.now() - days * 24 * 60 * 60 * 1000) / 1000);
+
 describe('fetchLeetCodeContests Utility', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -17,13 +20,13 @@ describe('fetchLeetCodeContests Utility', () => {
           allContests: [
             {
               title: 'Weekly Contest 300',
-              startTime: 1641042000, // Example timestamp
+              startTime: daysAgo(14),
               duration: 5400, // 90 minutes in seconds
               titleSlug: 'weekly-contest-300'
             },
             {
               title: 'Biweekly Contest 75',
-              startTime: 1642251600, // Example timestamp
+              startTime: daysAgo(7),
               duration: 5400, // 90 minutes in seconds
               titleSlug: 'biweekly-contest-75'
             }
@@ -79,7 +82,7 @@ describe('fetchLeetCodeContests Utility', () => {
           allContests: [
             {
               title: 'Weekly Contest 301',
-              startTime: 1643461200, // Example timestamp
+              startTime: daysAgo(3),
               duration: 5400, // 90 minutes in seconds
               titleSlug: 'weekly-contest-301'
             }
@@ -114,7 +117,7 @@ describe('fetchLeetCodeContests Utility', () => {
 
   test('should correctly determine past contests', async () => {
     // Create fixed dates in the distant past and future to avoid test flakiness
-    const pastTime = new Date('2000-01-01T00:00:00.000Z'); // Very past date
+    const pastTime = new Date('2049-12-01T00:00:00.000Z'); // Past, but within the window
     const futureTime = new Date('2100-01-01T00:00:00.000Z'); // Very future date
     
     // Mock axios response

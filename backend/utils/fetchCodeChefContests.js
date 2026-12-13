@@ -5,7 +5,7 @@ const toContest = (contest, past) => ({
     title: contest.contest_name,
     platform: "CodeChef",
     start_time: new Date(contest.contest_start_date_iso),
-    duration: contest.contest_duration / 60,
+    duration: Number(contest.contest_duration), // CodeChef already reports minutes
     url: `https://www.codechef.com/${contest.contest_code}`,
     past,
 });

@@ -106,8 +106,8 @@ describe("BookmarkedContests Component", () => {
 
   it("displays contest durations", async () => {
     renderBookmarkedContests();
-    expect(await screen.findByText("2hrs")).toBeInTheDocument();
-    expect(await screen.findByText("1hrs 30m")).toBeInTheDocument();
+    expect(await screen.findByText("2h")).toBeInTheDocument();
+    expect(await screen.findByText("1h 30m")).toBeInTheDocument();
   });
 
   it("provides links to contests", async () => {

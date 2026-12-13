@@ -58,6 +58,14 @@ const cleanupContests = async (justStoredUrls) => {
             console.log(`🧹 Removed ${extraIds.length} duplicate contests`);
         }
 
+        // CodeChef durations used to be stored in hours (minutes / 60) by mistake.
+        // Real CodeChef contests run at least an hour, so values <= 50 are hours.
+        const fixed = await Contest.updateMany(
+            { platform: "CodeChef", duration: { $gt: 0, $lte: 50 }, url: { $nin: [...justStoredUrls] } },
+            [{ $set: { duration: { $multiply: ["$duration", 60] } } }]
+        );
+        if (fixed.modifiedCount) console.log(`🧹 Converted ${fixed.modifiedCount} CodeChef durations from hours to minutes`);
+
         const stale = await Contest.find({ platform: "Codeforces", title: /^Codeforces Round \(/ }).lean();
         const toRename = stale.filter((c) => !justStoredUrls.has(c.url));
         if (toRename.length === 0) return;

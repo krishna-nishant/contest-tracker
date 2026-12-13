@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import { toggleBookmark, fetchTodaysContests, fetchContests } from "../services/api";
+import { formatDate, formatDuration } from "@/lib/utils";
 
 function TodaysContests() {
   const [contests, setContests] = useState([]);
@@ -83,32 +84,7 @@ function TodaysContests() {
     }
   };
 
-  const formatDate = (dateString) => {
-    if (!dateString) return "Date not available";
-    const date = new Date(dateString);
-    return date.toLocaleString(undefined, {
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-      ...(date.getFullYear() !== new Date().getFullYear() && { year: "numeric" }),
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  };
 
-  const formatDuration = (duration) => {
-    if (!duration || isNaN(duration)) return "Unknown";
-    const minutes = Math.round(duration);
-
-    if (minutes < 60) return `${minutes}min`;
-
-    const hours = Math.floor(minutes / 60);
-    const remainingMinutes = minutes % 60;
-
-    return remainingMinutes === 0
-      ? `${hours}hrs`
-      : `${hours}hrs ${remainingMinutes}m`;
-  };
 
   return (
     <div className="space-y-6">

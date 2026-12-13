@@ -34,4 +34,19 @@ describe('storeContests', () => {
     expect(docs).toHaveLength(1);
     expect(docs[0].solution_link).toBe('https://www.youtube.com/watch?v=abc');
   });
+
+  test('converts CodeChef durations stored in hours to minutes', async () => {
+    await Contest.create({
+      title: 'Starters 200', platform: 'CodeChef', start_time: new Date('2025-08-01T14:30:00Z'),
+      duration: 2, url: 'https://www.codechef.com/START200', past: true,
+    });
+    await storeContests([{ ...base, title: 'Codeforces Round 1136 (Div. 2)' }]);
+
+    const fixed = await Contest.findOne({ url: 'https://www.codechef.com/START200' });
+    expect(fixed.duration).toBe(120);
+
+    // Running again leaves it alone
+    await storeContests([{ ...base, title: 'Codeforces Round 1136 (Div. 2)' }]);
+    expect((await Contest.findOne({ url: 'https://www.codechef.com/START200' })).duration).toBe(120);
+  });
 });

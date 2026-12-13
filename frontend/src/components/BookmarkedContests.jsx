@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge"
 import { Bookmark, ExternalLink, Clock, Video } from "lucide-react"
 import { Skeleton } from "@/components/ui/skeleton"
 import { toast } from "sonner"
+import { formatDate, formatDuration } from "@/lib/utils"
 
 function BookmarkedContests() {
   const [contests, setContests] = useState([])
@@ -61,26 +62,6 @@ function BookmarkedContests() {
     }
   }
 
-  const formatDate = (dateString) => {
-    if (!dateString) return "Date not available"
-    const date = new Date(dateString)
-    return date.toLocaleString(undefined, {
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-      ...(date.getFullYear() !== new Date().getFullYear() && { year: "numeric" }),
-      hour: "2-digit",
-      minute: "2-digit",
-    })
-  }
-
-  const formatDuration = (minutes) => {
-    if (!minutes) return ""
-    if (minutes < 60) return `${minutes}m`
-    const hours = Math.floor(minutes / 60)
-    const remainingMinutes = minutes % 60
-    return remainingMinutes ? `${hours}hrs ${remainingMinutes}m` : `${hours}hrs`
-  }
 
   return (
     <div className="space-y-6">

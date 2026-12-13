@@ -5,11 +5,10 @@ import { Link } from "react-router-dom"
 import { fetchBookmarkedContests, toggleBookmark } from "../services/api"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Bookmark, ExternalLink, Clock, Video } from "lucide-react"
+import { Bookmark } from "lucide-react"
 import { Skeleton } from "@/components/ui/skeleton"
 import { toast } from "sonner"
-import { formatDate, formatDuration } from "@/lib/utils"
+import ContestCard from "./ContestCard"
 
 function BookmarkedContests() {
   const [contests, setContests] = useState([])
@@ -37,7 +36,7 @@ function BookmarkedContests() {
   const handleToggleBookmark = async (id) => {
     try {
       await toggleBookmark(id)
-      setContests(contests.filter((contest) => contest._id !== id))
+      setContests((prev) => prev.filter((contest) => contest._id !== id))
       toast.success("Bookmark removed", {
         description: "Contest removed from bookmarks",
       })
@@ -49,18 +48,6 @@ function BookmarkedContests() {
     }
   }
 
-  const getPlatformColor = (platform) => {
-    switch (platform) {
-      case "LeetCode":
-        return "bg-yellow-500 hover:bg-yellow-600"
-      case "Codeforces":
-        return "bg-red-500 hover:bg-red-600"
-      case "CodeChef":
-        return "bg-green-500 hover:bg-green-600"
-      default:
-        return "bg-blue-500 hover:bg-blue-600"
-    }
-  }
 
 
   return (
@@ -98,56 +85,7 @@ function BookmarkedContests() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {contests.map((contest) => (
-            <Card key={contest._id} className="overflow-hidden h-full">
-              <CardContent className="p-0 h-full">
-                <div className="p-6 flex flex-col justify-between h-full">
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap gap-2 items-center">
-                      <h3 className="font-medium text-lg line-clamp-1 mr-auto">
-                        {contest.title || "Untitled Contest"}
-                      </h3>
-                      <Badge variant="outline" className={`${getPlatformColor(contest.platform)} text-white`}>
-                        {contest.platform}
-                      </Badge>
-                      {contest.duration && (
-                        <Badge variant="outline" className="bg-purple-500 hover:bg-purple-600 text-white">
-                          {formatDuration(contest.duration)}
-                        </Badge>
-                      )}
-                    </div>
-                    <div className="flex items-center text-sm text-muted-foreground">
-                      <Clock className="mr-1 h-4 w-4" />
-                      {formatDate(contest.start_time)}
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 mt-4">
-                    {contest.past && contest.solution_link && (
-                      <Button variant="outline" size="sm" asChild className="flex-1">
-                        <a href={contest.solution_link} target="_blank" rel="noopener noreferrer">
-                          <Video className="mr-2 h-4 w-4" />
-                          Solution
-                        </a>
-                      </Button>
-                    )}
-                    <Button variant="outline" size="sm" asChild className="flex-1">
-                      <a href={contest.url} target="_blank" rel="noopener noreferrer">
-                        <ExternalLink className="mr-2 h-4 w-4" />
-                        Visit
-                      </a>
-                    </Button>
-                    <Button
-                      variant="default"
-                      size="sm"
-                      onClick={() => handleToggleBookmark(contest._id)}
-                      className="flex-1"
-                    >
-                      <Bookmark className="mr-2 h-4 w-4 fill-current" />
-                      Remove
-                    </Button>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+            <ContestCard key={contest._id} contest={contest} onToggleBookmark={handleToggleBookmark} removeMode />
           ))}
         </div>
       )}

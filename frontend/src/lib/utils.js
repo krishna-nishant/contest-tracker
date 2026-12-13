@@ -1,6 +1,10 @@
-// Utility function to conditionally join class names
-export function cn(...classes) {
-  return classes.filter(Boolean).join(" ")
+import { clsx } from "clsx"
+import { twMerge } from "tailwind-merge"
+
+// Join class names; later Tailwind classes override conflicting earlier ones
+// (e.g. cn("p-6 pt-0", "p-4") -> "p-4")
+export function cn(...inputs) {
+  return twMerge(clsx(inputs))
 }
 
 // e.g. "Sun 14 Dec, 20:00", with the year added when it isn't this year
@@ -29,4 +33,15 @@ export function formatDuration(duration) {
   if (days > 0) return hours ? `${days}d ${hours}h` : `${days}d`
   if (hours > 0) return mins ? `${hours}h ${mins}m` : `${hours}h`
   return `${mins}m`
+}
+
+// Where a contest is relative to now, e.g. "starts in 1d 4h" / "ends in 2h 30m"
+export function getContestStatus(contest, now = Date.now()) {
+  const start = new Date(contest.start_time).getTime()
+  const end = start + (Number(contest.duration) || 0) * 60 * 1000
+  const span = (ms) => formatDuration(Math.max(1, Math.round(ms / 60000)))
+
+  if (now < start) return { state: "upcoming", text: `starts in ${span(start - now)}` }
+  if (now < end) return { state: "live", text: `ends in ${span(end - now)}` }
+  return { state: "ended", text: "ended" }
 }

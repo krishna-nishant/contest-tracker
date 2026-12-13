@@ -48,23 +48,16 @@ const runFetchSolutions = async () => {
 };
 
 /**
- * Daily job to fetch contests and solutions
+ * Scheduled jobs: data refresh and keep-alive ping
  */
 const setupCronJobs = () => {
-  // Schedule a job to run at 10 PM (22:00) every day
   // Cron format: minute hour day-of-month month day-of-week
-  console.log('📅 Setting up daily cron job to run at 10 PM');
 
-  cron.schedule('0 22 * * *', () => {
-    console.log("⏰ Running scheduled 10 PM data fetch via cron");
-    fetchAndStoreContests();
-    runFetchSolutions();
-  });
-
-  // Add another job to run every 6 hours to ensure data is fresh
-  cron.schedule('0 */6 * * *', () => {
-    console.log("🔄 Running 6-hourly data refresh via cron");
-    fetchAndStoreContests();
+  // Every 6 hours: refresh contests, then look for new YouTube solutions
+  cron.schedule('0 */6 * * *', async () => {
+    console.log("🔄 Running 6-hourly contest and solution refresh via cron");
+    await fetchAndStoreContests();
+    await runFetchSolutions();
   });
 
   // Anti-sleep job: ping the server every 14 minutes to prevent Render from putting it to sleep
@@ -81,15 +74,13 @@ const setupCronJobs = () => {
 };
 
 /**
- * Runs once MongoDB connects: refresh contests so data is current even after
- * an outage, and fetch solutions right away if the database was empty
+ * Runs once MongoDB connects: refresh contests and solutions so data is
+ * current even after an outage or a restart
  */
 const initialDataFetch = async () => {
   try {
-    const Contest = require("./models/Contest");
-    const count = await Contest.countDocuments();
     await fetchAndStoreContests();
-    if (count === 0) await runFetchSolutions();
+    await runFetchSolutions();
   } catch (error) {
     console.error("❌ Error during initial data fetch:", error.message);
   }

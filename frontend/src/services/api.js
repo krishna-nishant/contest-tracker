@@ -59,10 +59,14 @@ export const fetchTodaysContests = async () => {
     const tomorrow = new Date(today);
     tomorrow.setDate(tomorrow.getDate() + 1);
 
-    const todaysContests = allContests.filter(contest => {
-      const contestDate = new Date(contest.start_time);
-      return contestDate >= today && contestDate < tomorrow;
-    });
+    // Contests happening today: starting today, or started earlier and still running
+    const todaysContests = allContests
+      .filter(contest => {
+        const start = new Date(contest.start_time);
+        const end = new Date(start.getTime() + (Number(contest.duration) || 0) * 60 * 1000);
+        return start < tomorrow && end > today;
+      })
+      .sort((a, b) => new Date(a.start_time) - new Date(b.start_time));
 
     // Apply local bookmarks to contests
     const bookmarkedIds = getBookmarkedIds()

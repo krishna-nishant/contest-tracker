@@ -12,8 +12,9 @@ const PLAYLISTS = {
   CodeChef: "PLcXpkI9A-RZIZ6lsE0KCcLWeKNoG45fYr",
 };
 
-// ✅ **Fetch Videos from a Playlist** (API allows max 50 per page, so read up to 2 pages)
-const MAX_PAGES = 2;
+// ✅ **Fetch Videos from a Playlist** (API allows max 50 per page, so read every page;
+// playlists can be ordered oldest-first, so the newest videos may be on the last page)
+const MAX_PAGES = 20;
 const fetchNewVideos = async (playlistId) => {
   try {
     console.log(`🔍 Fetching videos from YouTube playlist: ${playlistId}`);

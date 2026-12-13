@@ -23,7 +23,8 @@ vi.mock("@/components/ui/button", () => ({
 vi.mock("@/components/ui/sheet", () => ({
   Sheet: ({ children }) => children,
   SheetContent: ({ children }) => children,
-  SheetTrigger: ({ children }) => children
+  SheetTrigger: ({ children }) => children,
+  SheetClose: ({ children }) => children
 }));
 
 // Mock Lucide icons
@@ -35,6 +36,7 @@ vi.mock("lucide-react", () => ({
   Calendar: () => <span data-testid="icon-calendar">CalendarIcon</span>,
   Settings: () => <span data-testid="icon-settings">SettingsIcon</span>,
   Github: () => <span data-testid="icon-github">GithubIcon</span>,
+  Video: () => <span data-testid="icon-video">VideoIcon</span>,
   Sun: () => <span data-testid="icon-sun">SunIcon</span>,
   Moon: () => <span data-testid="icon-moon">MoonIcon</span>,
   ChevronUp: () => <span data-testid="icon-chevron-up">ChevronUpIcon</span>,

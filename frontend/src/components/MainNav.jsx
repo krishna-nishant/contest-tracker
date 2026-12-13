@@ -1,9 +1,9 @@
 import { Link, useLocation } from "react-router-dom";
 import { cn } from "../lib/utils";
 import { Button } from "@/components/ui/button";
-import { Calendar, Github, Menu } from "lucide-react";
+import { Calendar, Github, Menu, Video } from "lucide-react";
 import { ModeToggle } from "./ModeToggle";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetClose, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 
 function MainNav() {
   const location = useLocation();
@@ -41,6 +41,17 @@ function MainNav() {
             )}
           >
             Bookmarks
+          </Link>
+          <Link
+            to="/submit-solution"
+            className={cn(
+              "hover:text-foreground/80",
+              pathname === "/submit-solution"
+                ? "text-foreground"
+                : "text-foreground/60"
+            )}
+          >
+            Submit Solution
           </Link>
         </div>
 
@@ -84,34 +95,52 @@ function MainNav() {
                 </Link>
                 
                 <nav className="flex flex-col gap-4">
-                  <Link
-                    to="/"
-                    className={cn(
-                      "flex items-center text-lg font-medium transition-colors hover:text-foreground/80",
-                      pathname === "/" ? "text-foreground" : "text-foreground/60"
-                    )}
-                  >
-                    Home
-                  </Link>
-                  <Link
-                    to="/bookmarks"
-                    className={cn(
-                      "flex items-center text-lg font-medium transition-colors hover:text-foreground/80",
-                      pathname === "/bookmarks" ? "text-foreground" : "text-foreground/60"
-                    )}
-                  >
-                    Bookmarks
-                  </Link>
-                  <Link
-                    to="/todays-contests"
-                    className={cn(
-                      "flex items-center text-lg font-medium transition-colors hover:text-foreground/80",
-                      pathname === "/todays-contests" ? "text-foreground" : "text-foreground/60"
-                    )}
-                  >
-                    <Calendar className="mr-2 h-5 w-5" />
-                    Today's Contests
-                  </Link>
+                  <SheetClose asChild>
+                    <Link
+                      to="/"
+                      className={cn(
+                        "flex items-center text-lg font-medium transition-colors hover:text-foreground/80",
+                        pathname === "/" ? "text-foreground" : "text-foreground/60"
+                      )}
+                    >
+                      Home
+                    </Link>
+                  </SheetClose>
+                  <SheetClose asChild>
+                    <Link
+                      to="/bookmarks"
+                      className={cn(
+                        "flex items-center text-lg font-medium transition-colors hover:text-foreground/80",
+                        pathname === "/bookmarks" ? "text-foreground" : "text-foreground/60"
+                      )}
+                    >
+                      Bookmarks
+                    </Link>
+                  </SheetClose>
+                  <SheetClose asChild>
+                    <Link
+                      to="/todays-contests"
+                      className={cn(
+                        "flex items-center text-lg font-medium transition-colors hover:text-foreground/80",
+                        pathname === "/todays-contests" ? "text-foreground" : "text-foreground/60"
+                      )}
+                    >
+                      <Calendar className="mr-2 h-5 w-5" />
+                      Today's Contests
+                    </Link>
+                  </SheetClose>
+                  <SheetClose asChild>
+                    <Link
+                      to="/submit-solution"
+                      className={cn(
+                        "flex items-center text-lg font-medium transition-colors hover:text-foreground/80",
+                        pathname === "/submit-solution" ? "text-foreground" : "text-foreground/60"
+                      )}
+                    >
+                      <Video className="mr-2 h-5 w-5" />
+                      Submit Solution
+                    </Link>
+                  </SheetClose>
                 </nav>
               </div>
             </SheetContent>

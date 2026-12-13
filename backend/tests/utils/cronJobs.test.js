@@ -25,15 +25,10 @@ describe('Cron Jobs', () => {
     // Import the setupCronJobs function from server.js
     // We need to define this function here for testing since we can't access it directly from server.js
     setupCronJobs = () => {
-      // Schedule a job to run at 10 PM (22:00) every day
-      cron.schedule('0 22 * * *', () => {
-        fetchContests();
-        fetchSolutions();
-      });
-    
-      // Add another job to run every 6 hours to ensure data is fresh
-      cron.schedule('0 */6 * * *', () => {
-        fetchContests();
+      // Every 6 hours: refresh contests, then look for new YouTube solutions
+      cron.schedule('0 */6 * * *', async () => {
+        await fetchContests();
+        await fetchSolutions();
       });
     
       // Anti-sleep job: ping the server every 14 minutes to prevent Render from putting it to sleep
@@ -48,67 +43,26 @@ describe('Cron Jobs', () => {
     };
   });
 
-  test('should set up daily cron job for data fetching', () => {
-    // Call the function to set up cron jobs
-    setupCronJobs();
-    
-    // Verify cron.schedule was called with the daily schedule pattern
-    expect(cron.schedule).toHaveBeenCalledWith(
-      '0 22 * * *',
-      expect.any(Function)
-    );
-  });
-
   test('should set up 6-hourly cron job for data refresh', () => {
-    // Call the function to set up cron jobs
     setupCronJobs();
-    
-    // Verify cron.schedule was called with the 6-hourly pattern
-    expect(cron.schedule).toHaveBeenCalledWith(
-      '0 */6 * * *',
-      expect.any(Function)
-    );
+
+    expect(cron.schedule).toHaveBeenCalledWith('0 */6 * * *', expect.any(Function));
   });
 
   test('should set up anti-sleep cron job', () => {
-    // Call the function to set up cron jobs
     setupCronJobs();
-    
-    // Verify cron.schedule was called with the 14-minute pattern
-    expect(cron.schedule).toHaveBeenCalledWith(
-      '*/14 * * * *',
-      expect.any(Function)
-    );
+
+    expect(cron.schedule).toHaveBeenCalledWith('*/14 * * * *', expect.any(Function));
   });
 
-  test('daily cron job should fetch contests and solutions', () => {
-    // Call the function to set up cron jobs
+  test('6-hourly cron job should fetch contests and then solutions', async () => {
     setupCronJobs();
-    
-    // Get the callback function from the first call to cron.schedule (daily job)
-    const dailyJobCallback = cron.schedule.mock.calls[0][1];
-    
-    // Call the callback function
-    dailyJobCallback();
-    
-    // Verify that fetchContests and fetchSolutions were called
+
+    const sixHourlyJobCallback = cron.schedule.mock.calls[0][1];
+    await sixHourlyJobCallback();
+
     expect(fetchContests).toHaveBeenCalled();
     expect(fetchSolutions).toHaveBeenCalled();
-  });
-
-  test('6-hourly cron job should fetch contests only', () => {
-    // Call the function to set up cron jobs
-    setupCronJobs();
-    
-    // Get the callback function from the second call to cron.schedule (6-hourly job)
-    const sixHourlyJobCallback = cron.schedule.mock.calls[1][1];
-    
-    // Call the callback function
-    sixHourlyJobCallback();
-    
-    // Verify that fetchContests was called but fetchSolutions was not
-    expect(fetchContests).toHaveBeenCalled();
-    expect(fetchSolutions).not.toHaveBeenCalled();
   });
 
   test('anti-sleep cron job should ping health endpoint', async () => {
@@ -118,8 +72,8 @@ describe('Cron Jobs', () => {
     // Call the function to set up cron jobs
     setupCronJobs();
     
-    // Get the callback function from the third call to cron.schedule (anti-sleep job)
-    const antiSleepJobCallback = cron.schedule.mock.calls[2][1];
+    // Get the callback function from the second call to cron.schedule (anti-sleep job)
+    const antiSleepJobCallback = cron.schedule.mock.calls[1][1];
     
     // Call the callback function
     await antiSleepJobCallback();
@@ -138,8 +92,8 @@ describe('Cron Jobs', () => {
     // Call the function to set up cron jobs
     setupCronJobs();
     
-    // Get the callback function from the third call to cron.schedule (anti-sleep job)
-    const antiSleepJobCallback = cron.schedule.mock.calls[2][1];
+    // Get the callback function from the second call to cron.schedule (anti-sleep job)
+    const antiSleepJobCallback = cron.schedule.mock.calls[1][1];
     
     // Call the callback function
     await antiSleepJobCallback();

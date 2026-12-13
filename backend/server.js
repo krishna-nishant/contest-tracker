@@ -8,10 +8,13 @@ const path = require('path');
 const contestRoutes = require("./routes/contestRoutes");
 const fetchSolutions = require("./utils/youtubeScraper");
 const fetchContests = require("./utils/fetchContests");
+const fs = require("fs");
 const connectDB = require("./config/db");
+const contestCache = require("./utils/contestCache");
 const app = express();
-connectDB();
 app.use(cors());
+
+const dbReady = () => mongoose.connection.readyState === 1;
 
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -21,6 +24,11 @@ const fetchAndStoreContests = async () => {
     console.log("🔄 Auto-fetching contests...");
     const Contest = require("./models/Contest");
     const contests = await fetchContests();
+    contestCache.set(contests);
+    if (!dbReady()) {
+      console.log(`⚠️ Database unavailable, kept ${contests.length} contests in memory only`);
+      return;
+    }
     for (let contest of contests) {
       await Contest.findOneAndUpdate(
         { title: contest.title, platform: contest.platform },
@@ -31,6 +39,16 @@ const fetchAndStoreContests = async () => {
     console.log(`✅ Successfully stored ${contests.length} contests in database`);
   } catch (error) {
     console.error("❌ Error auto-fetching contests:", error.message);
+  }
+};
+
+// YouTube solution matching needs the database
+const runFetchSolutions = async () => {
+  if (!dbReady()) return console.log("⚠️ Skipping solution fetch, database unavailable");
+  try {
+    await fetchSolutions();
+  } catch (error) {
+    console.error("❌ Error fetching solutions:", error.message);
   }
 };
 
@@ -45,7 +63,7 @@ const setupCronJobs = () => {
   cron.schedule('0 22 * * *', () => {
     console.log("⏰ Running scheduled 10 PM data fetch via cron");
     fetchAndStoreContests();
-    fetchSolutions();
+    runFetchSolutions();
   });
 
   // Add another job to run every 6 hours to ensure data is fresh
@@ -78,7 +96,7 @@ const initialDataFetch = async () => {
     if (count === 0) {
       console.log("🆕 No contests in database, fetching initial data...");
       await fetchAndStoreContests();
-      await fetchSolutions();
+      await runFetchSolutions();
     } else {
       console.log(`📊 Database already contains ${count} contests, skipping initial fetch`);
     }
@@ -96,15 +114,17 @@ const startServer = () => {
 
   // Add a health check endpoint for monitoring services like UptimeRobot
   app.get('/api/health', (req, res) => {
-    res.status(200).json({ status: 'ok', message: 'Server is running' });
+    res.status(200).json({ status: 'ok', message: 'Server is running', database: dbReady() ? 'connected' : 'disconnected' });
   });
 
   // Routes
   app.use("/api/contests", contestRoutes);
 
   // Catch-all route to handle SPA routing
+  const indexHtml = path.join(__dirname, 'public', 'index.html');
   app.get('*', (req, res) => {
-    res.sendFile(path.join(__dirname, 'public', 'index.html'));
+    if (fs.existsSync(indexHtml)) return res.sendFile(indexHtml);
+    res.status(404).json({ error: 'Not found' });
   });
 
   // Start listening
@@ -115,8 +135,11 @@ const startServer = () => {
     // Set up cron jobs after server starts to ensure the health endpoint is available
     setupCronJobs();
 
-    // Check for initial data
-    initialDataFetch();
+    // Warm the in-memory cache so contests are served even if MongoDB is down
+    contestCache.refresh().catch((error) => console.error("❌ Error warming contest cache:", error.message));
+
+    // Connect to MongoDB (retries in the background), then check for initial data
+    connectDB(initialDataFetch);
   });
 };
 

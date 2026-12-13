@@ -7,9 +7,11 @@ const fetchContests = async () => {
         console.log("🔄 Fetching all contests...");
 
         // Fetch contests from all platforms
-        const leetCodeContests = await fetchLeetCodeContests();
-        const codeforcesContests = await fetchCodeforcesContests();
-        const codeChefContests = await fetchCodeChefContests();
+        const [leetCodeContests, codeforcesContests, codeChefContests] = await Promise.all([
+            fetchLeetCodeContests(),
+            fetchCodeforcesContests(),
+            fetchCodeChefContests(),
+        ]);
 
         // Merge all contest data
         const allContests = [...leetCodeContests, ...codeforcesContests, ...codeChefContests];

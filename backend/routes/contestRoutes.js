@@ -1,13 +1,27 @@
 const express = require("express");
+const mongoose = require("mongoose");
 const Contest = require("../models/Contest");
 const fetchContests = require("../utils/fetchContests");
+const contestCache = require("../utils/contestCache");
 
 const router = express.Router();
+
+const dbReady = () => mongoose.connection.readyState === 1;
+
+// Serve from the in-memory cache when MongoDB is down, fetching once if it is empty
+const cachedContests = async () => {
+    if (contestCache.isEmpty()) await contestCache.refresh();
+    return contestCache;
+};
 
 // ✅ Fetch & Store Contests in MongoDB
 router.get("/fetch", async (req, res) => {
     try {
         const contests = await fetchContests();
+        contestCache.set(contests);
+        if (!dbReady()) {
+            return res.json({ message: `Fetched ${contests.length} contests (database unavailable, served from memory)` });
+        }
         for (let contest of contests) {
             await Contest.findOneAndUpdate(
                 { title: contest.title, platform: contest.platform },
@@ -29,6 +43,11 @@ router.get("/", async (req, res) => {
         const filter = {};
         if (platform) filter.platform = platform;
         if (past !== undefined) filter.past = past === "true";
+
+        if (!dbReady()) {
+            const cache = await cachedContests();
+            return res.json(cache.query({ platform, past }));
+        }
 
         const sortOrder = past === "true" ? -1 : 1; // 🔹 Descending for past, Ascending for upcoming
 
@@ -53,6 +72,11 @@ router.get("/today", async (req, res) => {
         const todayEnd = new Date(now);
         todayEnd.setHours(23, 59, 59, 999);
         
+        if (!dbReady()) {
+            const cache = await cachedContests();
+            return res.json(cache.between(todayStart, todayEnd));
+        }
+
         console.log(`Looking for contests between ${todayStart.toISOString()} and ${todayEnd.toISOString()}`);
         console.log(`Current server time: ${now.toISOString()}`);
 
@@ -94,6 +118,9 @@ router.get("/today", async (req, res) => {
 // ✅ Add Solution Link
 router.post("/solution/:id", async (req, res) => {
     try {
+        if (!dbReady()) {
+            return res.status(503).json({ error: "Database unavailable, try again later" });
+        }
         const { solution_link } = req.body;
         if (!solution_link || !solution_link.startsWith("https://")) {
             return res.status(400).json({ error: "Invalid YouTube link" });

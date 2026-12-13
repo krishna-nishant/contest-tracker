@@ -1,5 +1,6 @@
 // API service for the contest tracker
-const API_BASE_URL = "https://contest-tracker-248k.onrender.com/api"
+// Set VITE_API_URL (e.g. in Vercel env vars) to point at a different backend
+const API_BASE_URL = (import.meta.env.VITE_API_URL || "https://contest-tracker-248k.onrender.com/api").replace(/\/$/, "")
 
 // Export the API_BASE_URL for use in other components
 export { API_BASE_URL }

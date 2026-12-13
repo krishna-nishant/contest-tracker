@@ -1,5 +1,3 @@
-"use client";
-
 const { google } = require("googleapis");
 const Contest = require("../models/Contest");
 require("dotenv").config();
@@ -225,8 +223,5 @@ const checkForNewSolutions = async () => {
 
   console.log("✅ Finished checking for YouTube solutions");
 };
-
-// **Run the function immediately & every 6 hours**
-setInterval(checkForNewSolutions, 6 * 60 * 60 * 1000);
 
 module.exports = checkForNewSolutions;

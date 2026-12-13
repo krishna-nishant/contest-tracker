@@ -1,5 +1,4 @@
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom"
-import { ThemeProvider } from "./components/theme-provider"
 import MainNav from "./components/MainNav"
 import Home from "./pages/Home"
 import Bookmarks from "./pages/Bookmarks"
@@ -10,8 +9,7 @@ import TodaysContests from "./pages/TodaysContests"
 function App() {
   return (
     <Router>
-      <ThemeProvider defaultTheme="system" storageKey="vite-ui-theme">
-        <div className="flex min-h-screen flex-col">
+      <div className="flex min-h-screen flex-col">
           <MainNav />
           <main className="flex-1 container py-6">
             <Routes>
@@ -26,8 +24,7 @@ function App() {
               Contest Tracker © {new Date().getFullYear()} | Made with ❤️ by Krishna
             </div>
           </footer>
-        </div>
-      </ThemeProvider>
+      </div>
     </Router>
   )
 }

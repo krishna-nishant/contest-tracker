@@ -9,6 +9,17 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Video, Link2 } from "lucide-react"
 import { toast } from "sonner"
 
+const YOUTUBE_HOSTS = ["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"]
+
+const isYouTubeUrl = (link) => {
+  try {
+    const url = new URL(link)
+    return url.protocol === "https:" && YOUTUBE_HOSTS.includes(url.hostname)
+  } catch {
+    return false
+  }
+}
+
 function SubmitSolutionForm() {
   const [contests, setContests] = useState([])
   const [selectedContest, setSelectedContest] = useState("")
@@ -24,7 +35,8 @@ function SubmitSolutionForm() {
     setLoading(true)
     try {
       const data = await fetchPastContests()
-      setContests(data)
+      // Only contests that don't have a solution yet can get one
+      setContests(data.filter((contest) => !contest.solution_link))
     } catch (error) {
       console.error("Failed to load past contests:", error)
       toast.error("Failed to load past contests", {
@@ -45,9 +57,9 @@ function SubmitSolutionForm() {
       return
     }
 
-    if (!solutionLink.startsWith("https://")) {
+    if (!isYouTubeUrl(solutionLink)) {
       toast.error("Invalid link", {
-        description: "Please enter a valid URL starting with https://",
+        description: "Please enter a YouTube link (https://youtube.com/... or https://youtu.be/...)",
       })
       return
     }
@@ -58,12 +70,13 @@ function SubmitSolutionForm() {
       toast.success("Solution submitted", {
         description: "Your solution link has been added successfully",
       })
+      setContests((prev) => prev.filter((contest) => contest._id !== selectedContest))
       setSolutionLink("")
       setSelectedContest("")
     } catch (error) {
       console.error("Failed to submit solution:", error)
       toast.error("Failed to submit solution", {
-        description: "Please try again later",
+        description: error.message || "Please try again later",
       })
     } finally {
       setSubmitting(false)

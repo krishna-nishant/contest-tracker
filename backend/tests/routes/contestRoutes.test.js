@@ -13,13 +13,16 @@ const app = express();
 app.use(express.json());
 app.use('/api/contests', contestRoutes);
 
+const DAY = 24 * 60 * 60 * 1000;
+const daysFromNow = (days) => new Date(Date.now() + days * DAY);
+
 describe('Contest API Routes', () => {
-  // Test data
+  // Test data (past/upcoming is computed from the contest's end time)
   const testContests = [
     {
       title: 'Test Contest 1',
       platform: 'Codeforces',
-      start_time: new Date('2023-11-30T10:00:00Z'),
+      start_time: daysFromNow(3),
       duration: 120,
       url: 'https://codeforces.com/contest/1234',
       past: false
@@ -27,7 +30,7 @@ describe('Contest API Routes', () => {
     {
       title: 'Test Contest 2',
       platform: 'LeetCode',
-      start_time: new Date('2023-12-05T14:30:00Z'),
+      start_time: daysFromNow(8),
       duration: 90,
       url: 'https://leetcode.com/contest/weekly',
       past: false
@@ -35,7 +38,7 @@ describe('Contest API Routes', () => {
     {
       title: 'Past Contest',
       platform: 'CodeChef',
-      start_time: new Date('2023-10-01T09:00:00Z'),
+      start_time: daysFromNow(-60),
       duration: 180,
       url: 'https://codechef.com/contest/123',
       past: true,
@@ -107,7 +110,7 @@ describe('Contest API Routes', () => {
     it('should return contests scheduled for today', async () => {
       // Mock the current date to match one of our test contests
       const realDate = global.Date;
-      const mockDate = new Date('2023-11-30T08:00:00Z'); // Same day as Test Contest 1
+      const mockDate = new Date(testContests[0].start_time.getTime()); // Same day as Test Contest 1
       
       global.Date = class extends Date {
         constructor(...args) {
@@ -133,6 +136,23 @@ describe('Contest API Routes', () => {
     });
   });
   
+  it('should treat a contest as past once it has ended, even if stored as upcoming', async () => {
+    await Contest.create({
+      title: 'Just Ended',
+      platform: 'LeetCode',
+      start_time: new Date(Date.now() - 3 * 60 * 60 * 1000),
+      duration: 90,
+      url: 'https://leetcode.com/contest/just-ended',
+      past: false,
+    });
+
+    const past = await request(app).get('/api/contests?past=true');
+    const upcoming = await request(app).get('/api/contests?past=false');
+
+    expect(past.body.map((c) => c.title)).toContain('Just Ended');
+    expect(upcoming.body.map((c) => c.title)).not.toContain('Just Ended');
+  });
+
   // Test the GET /api/contests/fetch endpoint
   describe('GET /api/contests/fetch', () => {
     it('should fetch and store contests', async () => {
@@ -187,9 +207,9 @@ describe('Contest API Routes', () => {
   // Test the POST /api/contests/solution/:id endpoint
   describe('POST /api/contests/solution/:id', () => {
     it('should add a solution link to an existing contest', async () => {
-      // First get a contest to use its ID
-      const contests = await Contest.find({});
-      const contestId = contests[0]._id.toString();
+      // Use a contest that has no solution link yet
+      const contest = await Contest.findOne({ title: 'Test Contest 1' });
+      const contestId = contest._id.toString();
       
       const res = await request(app)
         .post(`/api/contests/solution/${contestId}`)
@@ -216,6 +236,37 @@ describe('Contest API Routes', () => {
       expect(res.body.error).toBe('Invalid YouTube link');
     });
     
+    it('should reject non-YouTube https links', async () => {
+      const contest = await Contest.findOne({ title: 'Test Contest 1' });
+
+      const res = await request(app)
+        .post(`/api/contests/solution/${contest._id}`)
+        .send({ solution_link: 'https://evil.example.com/watch?v=x' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe('Invalid YouTube link');
+    });
+
+    it('should not overwrite an existing solution link', async () => {
+      const contest = await Contest.findOne({ title: 'Past Contest' });
+
+      const res = await request(app)
+        .post(`/api/contests/solution/${contest._id}`)
+        .send({ solution_link: 'https://www.youtube.com/watch?v=other' });
+
+      expect(res.status).toBe(409);
+      const unchanged = await Contest.findById(contest._id);
+      expect(unchanged.solution_link).toBe('https://www.youtube.com/watch?v=solution123');
+    });
+
+    it('should return 404 for a malformed contest ID', async () => {
+      const res = await request(app)
+        .post('/api/contests/solution/not-an-id')
+        .send({ solution_link: 'https://youtu.be/abc' });
+
+      expect(res.status).toBe(404);
+    });
+
     it('should return 404 for non-existent contest ID', async () => {
       const nonExistentId = new mongoose.Types.ObjectId();
       

@@ -34,7 +34,9 @@ const fetchCodeChefContests = async () => {
         const url = "https://www.codechef.com/api/list/contests/all";
         const response = await axios.get(url);
 
-        const upcoming = response.data.future_contests.map((contest) => toContest(contest, false));
+        // Running contests (present_contests) stay listed with the upcoming ones
+        const upcoming = [...(response.data.present_contests || []), ...(response.data.future_contests || [])]
+            .map((contest) => toContest(contest, false));
 
         let past;
         try {

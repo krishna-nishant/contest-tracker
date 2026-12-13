@@ -11,37 +11,48 @@ import { Bookmark, ExternalLink, Calendar, Clock, Video } from "lucide-react"
 import { Skeleton } from "@/components/ui/skeleton"
 import { toast } from "sonner"
 
+const PAGE_SIZE = 24
+
 function ContestList() {
   const [contests, setContests] = useState([])
   const [loading, setLoading] = useState(true)
   const [platform, setPlatform] = useState("all")
   const [past, setPast] = useState("false")
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
 
   useEffect(() => {
-    loadContests()
-  }, [platform, past])
+    // Ignore responses from earlier filter selections that arrive late
+    let ignore = false
 
-  const loadContests = async () => {
-    setLoading(true)
-    try {
-      const platformParam = platform !== "all" ? platform : ""
-      const data = await fetchContests(platformParam, past)
-      setContests(data)
-    } catch (error) {
-      console.error("Failed to load contests:", error)
-      toast.error("Failed to load contests", {
-        description: "Please try again later",
-      })
-    } finally {
-      setLoading(false)
+    const loadContests = async () => {
+      setLoading(true)
+      setVisibleCount(PAGE_SIZE)
+      try {
+        const platformParam = platform !== "all" ? platform : ""
+        const data = await fetchContests(platformParam, past)
+        if (!ignore) setContests(data)
+      } catch (error) {
+        if (ignore) return
+        console.error("Failed to load contests:", error)
+        toast.error("Failed to load contests", {
+          description: "Please try again later",
+        })
+      } finally {
+        if (!ignore) setLoading(false)
+      }
     }
-  }
+
+    loadContests()
+    return () => {
+      ignore = true
+    }
+  }, [platform, past])
 
   const handleToggleBookmark = async (id) => {
     try {
       await toggleBookmark(id)
-      setContests(
-        contests.map((contest) => (contest._id === id ? { ...contest, bookmarked: !contest.bookmarked } : contest)),
+      setContests((prev) =>
+        prev.map((contest) => (contest._id === id ? { ...contest, bookmarked: !contest.bookmarked } : contest)),
       )
       toast.success("Bookmark updated", {
         description: "Your bookmark has been updated successfully",
@@ -151,7 +162,7 @@ function ContestList() {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {contests.map((contest) => (
+          {contests.slice(0, visibleCount).map((contest) => (
             <Card key={contest._id} className="overflow-hidden h-full">
               <CardContent className="p-0 h-full">
                 <div className="p-6 flex flex-col justify-between h-full">
@@ -203,6 +214,14 @@ function ContestList() {
               </CardContent>
             </Card>
           ))}
+        </div>
+      )}
+
+      {!loading && contests.length > visibleCount && (
+        <div className="flex justify-center">
+          <Button variant="outline" onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}>
+            Show more ({contests.length - visibleCount} left)
+          </Button>
         </div>
       )}
     </div>

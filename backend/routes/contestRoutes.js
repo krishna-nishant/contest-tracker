@@ -4,10 +4,26 @@ const Contest = require("../models/Contest");
 const fetchContests = require("../utils/fetchContests");
 const storeContests = require("../utils/storeContests");
 const contestCache = require("../utils/contestCache");
+const { isPast, pastExpr } = require("../utils/contestTime");
 
 const router = express.Router();
 
 const dbReady = () => mongoose.connection.readyState === 1;
+
+// Only YouTube links are accepted as solutions
+const YOUTUBE_HOSTS = ["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"];
+const isYouTubeUrl = (link) => {
+    try {
+        const url = new URL(link);
+        return url.protocol === "https:" && YOUTUBE_HOSTS.includes(url.hostname);
+    } catch {
+        return false;
+    }
+};
+
+// /fetch hits three external APIs, so limit how often it can be triggered
+const FETCH_COOLDOWN_MS = 10 * 60 * 1000;
+let lastManualFetch = 0;
 
 // Serve from the in-memory cache when MongoDB is down, fetching once if it is empty
 const cachedContests = async () => {
@@ -17,6 +33,10 @@ const cachedContests = async () => {
 
 // ✅ Fetch & Store Contests in MongoDB
 router.get("/fetch", async (req, res) => {
+    if (process.env.NODE_ENV !== "test" && Date.now() - lastManualFetch < FETCH_COOLDOWN_MS) {
+        return res.status(429).json({ error: "Contests were refreshed recently, try again in a few minutes" });
+    }
+    lastManualFetch = Date.now();
     try {
         const contests = await fetchContests();
         contestCache.set(contests);
@@ -37,7 +57,8 @@ router.get("/", async (req, res) => {
         const { platform, past } = req.query;
         const filter = {};
         if (platform) filter.platform = platform;
-        if (past !== undefined) filter.past = past === "true";
+        if (past === "true") filter.$expr = pastExpr();
+        if (past === "false") filter.$expr = { $not: [pastExpr()] };
 
         if (!dbReady()) {
             const cache = await cachedContests();
@@ -46,8 +67,9 @@ router.get("/", async (req, res) => {
 
         const sortOrder = past === "true" ? -1 : 1; // 🔹 Descending for past, Ascending for upcoming
 
-        const contests = await Contest.find(filter).sort({ start_time: sortOrder });
-        res.json(contests);
+        const now = Date.now();
+        const contests = await Contest.find(filter).sort({ start_time: sortOrder }).lean();
+        res.json(contests.map((c) => ({ ...c, past: isPast(c, now) })));
     } catch (error) {
         console.error("❌ Error fetching contests:", error.message);
         res.status(500).json({ error: "Failed to retrieve contests" });
@@ -117,12 +139,25 @@ router.post("/solution/:id", async (req, res) => {
             return res.status(503).json({ error: "Database unavailable, try again later" });
         }
         const { solution_link } = req.body;
-        if (!solution_link || !solution_link.startsWith("https://")) {
+        if (typeof solution_link !== "string" || !isYouTubeUrl(solution_link)) {
             return res.status(400).json({ error: "Invalid YouTube link" });
         }
+        if (!mongoose.isValidObjectId(req.params.id)) {
+            return res.status(404).json({ error: "Contest not found" });
+        }
 
-        const contest = await Contest.findByIdAndUpdate(req.params.id, { solution_link }, { new: true });
-        if (!contest) return res.status(404).json({ error: "Contest not found" });
+        // Don't let anyone overwrite an existing solution link
+        const contest = await Contest.findOneAndUpdate(
+            { _id: req.params.id, $or: [{ solution_link: { $exists: false } }, { solution_link: null }, { solution_link: "" }] },
+            { solution_link },
+            { new: true }
+        );
+        if (!contest) {
+            const exists = await Contest.exists({ _id: req.params.id });
+            return exists
+                ? res.status(409).json({ error: "This contest already has a solution link" })
+                : res.status(404).json({ error: "Contest not found" });
+        }
 
         res.json({ message: "Solution link updated", solution_link });
     } catch (error) {

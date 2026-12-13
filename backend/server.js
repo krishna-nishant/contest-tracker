@@ -81,22 +81,17 @@ const setupCronJobs = () => {
 };
 
 /**
- * Check if we need to fetch data on startup
+ * Runs once MongoDB connects: refresh contests so data is current even after
+ * an outage, and fetch solutions right away if the database was empty
  */
 const initialDataFetch = async () => {
   try {
     const Contest = require("./models/Contest");
     const count = await Contest.countDocuments();
-
-    if (count === 0) {
-      console.log("🆕 No contests in database, fetching initial data...");
-      await fetchAndStoreContests();
-      await runFetchSolutions();
-    } else {
-      console.log(`📊 Database already contains ${count} contests, skipping initial fetch`);
-    }
+    await fetchAndStoreContests();
+    if (count === 0) await runFetchSolutions();
   } catch (error) {
-    console.error("❌ Error checking database:", error.message);
+    console.error("❌ Error during initial data fetch:", error.message);
   }
 };
 
@@ -130,8 +125,12 @@ const startServer = () => {
     // Set up cron jobs after server starts to ensure the health endpoint is available
     setupCronJobs();
 
-    // Warm the in-memory cache so contests are served even if MongoDB is down
-    contestCache.refresh().catch((error) => console.error("❌ Error warming contest cache:", error.message));
+    // If MongoDB isn't up shortly, warm the in-memory cache so contests are still served
+    setTimeout(() => {
+      if (!dbReady() && contestCache.isEmpty()) {
+        contestCache.refresh().catch((error) => console.error("❌ Error warming contest cache:", error.message));
+      }
+    }, 15000);
 
     // Connect to MongoDB (retries in the background), then check for initial data
     connectDB(initialDataFetch);

@@ -10,7 +10,8 @@ const fetchCodeforcesContests = async () => {
 
 
         const upcoming = response.data.result
-            .filter(contest => contest.phase === "BEFORE")
+            // Not finished yet: BEFORE, CODING, or system testing
+            .filter(contest => contest.phase !== "FINISHED")
             .map(contest => ({
                 title: contest.name,
                 platform: "Codeforces",

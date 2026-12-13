@@ -1,3 +1,4 @@
+const axios = require("axios");
 const Contest = require("../models/Contest");
 
 /**
@@ -30,6 +31,48 @@ const storeContests = async (contests) => {
     if (duplicateIds.length) ops.push({ deleteMany: { filter: { _id: { $in: duplicateIds } } } });
 
     await Contest.bulkWrite(ops, { ordered: false });
+    await cleanupContests(new Set(unique.map((c) => c.url)));
+};
+
+
+/**
+ * Clean up records stored before contests were keyed by URL:
+ * - remove duplicate documents for the same URL anywhere in the collection
+ * - rename old Codeforces rounds still stored with their pre-announcement
+ *   placeholder title, e.g. "Codeforces Round (Div. 2)"
+ */
+const cleanupContests = async (justStoredUrls) => {
+    try {
+        const groups = await Contest.aggregate([
+            { $group: { _id: "$url", docs: { $push: { _id: "$_id", title: "$title", solution_link: "$solution_link" } }, n: { $sum: 1 } } },
+            { $match: { n: { $gt: 1 } } },
+        ]);
+        const extraIds = [];
+        for (const { docs } of groups) {
+            // Prefer the copy with a solution link, then the most descriptive title
+            docs.sort((a, b) => (b.solution_link ? 1 : 0) - (a.solution_link ? 1 : 0) || (b.title || "").length - (a.title || "").length);
+            extraIds.push(...docs.slice(1).map((d) => d._id));
+        }
+        if (extraIds.length) {
+            await Contest.deleteMany({ _id: { $in: extraIds } });
+            console.log(`🧹 Removed ${extraIds.length} duplicate contests`);
+        }
+
+        const stale = await Contest.find({ platform: "Codeforces", title: /^Codeforces Round \(/ }).lean();
+        const toRename = stale.filter((c) => !justStoredUrls.has(c.url));
+        if (toRename.length === 0) return;
+        const { data } = await axios.get("https://codeforces.com/api/contest.list");
+        const names = new Map(data.result.map((c) => [`https://codeforces.com/contest/${c.id}`, c.name]));
+        const renames = toRename
+            .filter((c) => names.has(c.url) && names.get(c.url) !== c.title)
+            .map((c) => ({ updateOne: { filter: { _id: c._id }, update: { $set: { title: names.get(c.url) } } } }));
+        if (renames.length) {
+            await Contest.bulkWrite(renames);
+            console.log(`🧹 Renamed ${renames.length} Codeforces rounds with placeholder titles`);
+        }
+    } catch (error) {
+        console.error("⚠️ Contest cleanup failed:", error.message);
+    }
 };
 
 module.exports = storeContests;

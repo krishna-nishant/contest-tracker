@@ -171,7 +171,8 @@ export const addSolutionLink = async (contestId, solutionLink) => {
     })
 
     if (!response.ok) {
-      throw new Error(`API error: ${response.status}`)
+      const body = await response.json().catch(() => ({}))
+      throw new Error(body.error || `API error: ${response.status}`)
     }
 
     return await response.json()

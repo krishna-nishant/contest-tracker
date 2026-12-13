@@ -1,5 +1,6 @@
 const crypto = require("crypto");
 const fetchContests = require("./fetchContests");
+const { isPast } = require("./contestTime");
 
 // In-memory copy of the latest contests fetched from the platforms.
 // Used to keep the API serving contests when MongoDB is unreachable.
@@ -27,7 +28,7 @@ const isEmpty = () => contests.length === 0;
 // Mirrors the filtering and sorting of GET /api/contests
 const query = ({ platform, past } = {}) => {
     const now = Date.now();
-    let result = contests.map((c) => ({ ...c, past: new Date(c.start_time).getTime() < now }));
+    let result = contests.map((c) => ({ ...c, past: isPast(c, now) }));
     if (platform) result = result.filter((c) => c.platform === platform);
     if (past !== undefined) result = result.filter((c) => c.past === (past === "true"));
     const order = past === "true" ? -1 : 1;

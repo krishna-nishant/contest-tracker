@@ -12,20 +12,29 @@ const PLAYLISTS = {
   CodeChef: "PLcXpkI9A-RZIZ6lsE0KCcLWeKNoG45fYr",
 };
 
-// ✅ **Fetch Videos from a Playlist**
+// ✅ **Fetch Videos from a Playlist** (API allows max 50 per page, so read up to 2 pages)
+const MAX_PAGES = 2;
 const fetchNewVideos = async (playlistId) => {
   try {
     console.log(`🔍 Fetching videos from YouTube playlist: ${playlistId}`);
 
-    const response = await youtube.playlistItems.list({
-      part: "snippet",
-      playlistId,
-      maxResults: 100,
-    });
+    const items = [];
+    let pageToken;
+    for (let page = 0; page < MAX_PAGES; page++) {
+      const response = await youtube.playlistItems.list({
+        part: "snippet",
+        playlistId,
+        maxResults: 50,
+        pageToken,
+      });
+      items.push(...(response.data.items || []));
+      pageToken = response.data.nextPageToken;
+      if (!pageToken) break;
+    }
 
-    console.log(`✅ Fetched ${response.data.items.length} videos from playlist`);
+    console.log(`✅ Fetched ${items.length} videos from playlist`);
 
-    return response.data.items.map((video) => ({
+    return items.map((video) => ({
       title: video.snippet.title.toLowerCase(),
       link: `https://www.youtube.com/watch?v=${video.snippet.resourceId.videoId}`,
       publishedAt: new Date(video.snippet.publishedAt).getTime(),
@@ -40,7 +49,7 @@ const fetchNewVideos = async (playlistId) => {
 const cleanTitle = (title) => {
   return title
     .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, "") // Remove special characters
+    .replace(/[^a-z0-9\s]/g, " ") // Replace special characters with spaces
     .replace(/\s+/g, " ") // Replace multiple spaces with a single space
     .trim();
 };
@@ -110,8 +119,11 @@ const findMatchingVideo = (videos, contestTitle, platform) => {
       const videoMatch = cleanedVideoTitle.match(/\bcodeforces\s+(?:round|educational)\s+(\d+)(?:\s*(?:div\.?\s*(\d+)|rated|unrated))?\b/i);
       
       if (videoMatch && videoMatch[1] === roundNumber) {
-        // If division is specified in the contest, it must match exactly in the video
-        if (!division || !videoMatch[2] || videoMatch[2] === division) {
+        // Divisions covered by the video, e.g. "div 1 + 2" covers both 1 and 2
+        const divMatch = video.title.match(/div\.?\s*(\d)(?:\s*\+\s*(\d))?/i);
+        const videoDivisions = divMatch ? [divMatch[1], divMatch[2]].filter(Boolean) : [];
+        // If division is specified in the contest, the video must cover it
+        if (!division || videoDivisions.length === 0 || videoDivisions.includes(division)) {
           console.log(`✅ Match found: "${video.title}"`);
           return video;
         }
@@ -195,6 +207,9 @@ const checkForNewSolutions = async () => {
   // Process contests in reverse chronological order (newest first)
   pastContestsWithoutSolutions.sort((a, b) => b.start_time - a.start_time);
   
+  // Fetch each platform's playlist once per run, not once per contest
+  const videosByPlatform = {};
+
   for (const contest of pastContestsWithoutSolutions) {
     const playlistId = PLAYLISTS[contest.platform];
 
@@ -204,7 +219,10 @@ const checkForNewSolutions = async () => {
     }
 
     // **Fetch videos from the correct playlist**
-    const videos = await fetchNewVideos(playlistId);
+    if (!videosByPlatform[contest.platform]) {
+      videosByPlatform[contest.platform] = await fetchNewVideos(playlistId);
+    }
+    const videos = videosByPlatform[contest.platform];
     if (videos.length === 0) {
       console.log(`⚠️ No videos found for ${contest.platform}`);
       continue;
